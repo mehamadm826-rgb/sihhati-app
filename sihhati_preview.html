@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>صحتي — معاينة تطبيق Flutter</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .ring-transition { transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+    .bar-transition { transition: height 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6">
+  <div class="max-w-md mx-auto">
+    <!-- Header banner -->
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <div>
+        <h1 class="text-base font-bold text-[var(--foreground)]">معاينة تطبيق صحتي (Flutter)</h1>
+        <p class="text-xs text-[var(--muted-foreground)]">واجهة عربية RTL تفاعلية — الماء، الأدوية، النوم</p>
+      </div>
+      <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--border)]">تجربة حية</span>
+    </div>
+
+    <!-- Phone shell -->
+    <div class="rounded-[28px] border border-[var(--border)] bg-[var(--card)] overflow-hidden shadow-lg">
+      <!-- App content -->
+      <div id="screen-container" class="p-4 min-h-[540px] space-y-4"></div>
+
+      <!-- Bottom navigation -->
+      <nav class="grid grid-cols-4 border-t border-[var(--border)] bg-[var(--card)] px-2 py-2 text-xs">
+        <button data-tab="home" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl font-semibold transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"/></svg>
+          <span>الرئيسية</span>
+        </button>
+        <button data-tab="water" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl font-semibold transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3.5c0 0-6.5 6.8-6.5 11.2a6.5 6.5 0 0013 0C18.5 10.3 12 3.5 12 3.5z"/></svg>
+          <span>الماء</span>
+        </button>
+        <button data-tab="meds" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl font-semibold transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 20.5l10-10a4.95 4.95 0 10-7-7l-10 10a4.95 4.95 0 107 7zM8.5 8.5l7 7"/></svg>
+          <span>الأدوية</span>
+        </button>
+        <button data-tab="sleep" class="nav-btn flex flex-col items-center gap-1 py-1.5 rounded-xl font-semibold transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+          <span>النوم</span>
+        </button>
+      </nav>
+    </div>
+
+    <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-[var(--foreground)] text-[var(--background)] text-xs font-semibold shadow-lg opacity-0 pointer-events-none transition-opacity duration-300"></div>
+  </div>
+
+  <script>
+    const state = {
+      tab: 'home',
+      waterGoal: 2500,
+      waterLogs: [
+        { id: 1, ml: 250, label: 'كوب الصباح', time: '8:10 ص' },
+        { id: 2, ml: 500, label: 'قارورة ماء', time: '10:00 ص' },
+        { id: 3, ml: 250, label: 'كوب ماء', time: '11:20 ص' },
+      ],
+      meds: [
+        { id: 'm1', name: 'أوميغا 3', dose: '1000 ملغ • حبة', time: '8:30 ص', meal: 'مع الأكل', taken: true, color: '#2563EB' },
+        { id: 'm2', name: 'فيتامين D3', dose: '1000 وحدة • كبسولة', time: '1:30 م', meal: 'بعد الأكل', taken: false, color: '#D97706' },
+        { id: 'm3', name: 'أوميغا 3', dose: '1000 ملغ • حبة', time: '8:00 م', meal: 'مع الأكل', taken: false, color: '#2563EB' },
+        { id: 'm4', name: 'مغنيسيوم', dose: '300 ملغ • قرص', time: '9:30 م', meal: 'بعد الأكل', taken: false, color: '#0D9488' },
+      ],
+      sleepHours: 7.5,
+      sleepGoal: 8,
+      wakeTime: '06:30',
+      tips: [
+        { cat: 'الماء', title: 'ابدأ يومك بكوب ماء', body: 'شرب كوب ماء بعد الاستيقاظ ينشط الدورة الدموية ويعوض السوائل المفقودة ليلاً.' },
+        { cat: 'النوم', title: 'قاعدة الـ 30 دقيقة', body: 'ابتعد عن شاشة الهاتف قبل النوم بنصف ساعة ليساعدك ذلك على نوم أعمق.' },
+        { cat: 'الأدوية', title: 'التزم بالتوقيت اليومي', body: 'تناول أدويتك في نفس الوقت يحافظ على ثبات مفعولها في الجسم.' },
+      ],
+      tipIndex: 0,
+      weeklyWater: [2000, 2500, 2750, 1750, 2500, 2250],
+      weeklySleep: [8.0, 6.8, 7.8, 8.0, 6.0, 7.3],
+      dayLabels: ['خم', 'جم', 'سب', 'أح', 'إث', 'ثل', 'أر'],
+    };
+
+    const totalWater = () => state.waterLogs.reduce((s, e) => s + e.ml, 0);
+    const waterPct = () => Math.min(1, totalWater() / state.waterGoal);
+    const medPct = () => state.meds.length ? state.meds.filter(m => m.taken).length / state.meds.length : 1;
+    const sleepPct = () => Math.min(1, state.sleepHours / state.sleepGoal);
+    const wellnessScore = () => Math.round(waterPct() * 35 + medPct() * 35 + sleepPct() * 30);
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('opacity-0'), 1800);
+    }
+
+    function addWater(ml, label = 'كوب ماء') {
+      const now = new Date();
+      const h = now.getHours();
+      const m = String(now.getMinutes()).padStart(2, '0');
+      const time = `${h === 0 ? 12 : (h > 12 ? h - 12 : h)}:${m} ${h >= 12 ? 'م' : 'ص'}`;
+      state.waterLogs.unshift({ id: Date.now(), ml, label, time });
+      showToast(`تمت إضافة ${ml} مل ماء`);
+      render();
+    }
+
+    function undoWater() {
+      if (!state.waterLogs.length) return;
+      state.waterLogs.shift();
+      showToast('تم التراجع عن آخر إضافة');
+      render();
+    }
+
+    function toggleMed(id) {
+      const med = state.meds.find(m => m.id === id);
+      if (!med) return;
+      med.taken = !med.taken;
+      showToast(med.taken ? `تم تسجيل تناول ${med.name}` : `تم إلغاء تأكيد ${med.name}`);
+      render();
+    }
+
+    function addMed() {
+      const nameInput = document.getElementById('new-med-name');
+      const timeInput = document.getElementById('new-med-time');
+      const name = (nameInput.value || '').trim();
+      if (!name) return;
+      const [hh, mm] = (timeInput.value || '09:00').split(':').map(Number);
+      const disp = `${hh === 0 ? 12 : (hh > 12 ? hh - 12 : hh)}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'م' : 'ص'}`;
+      state.meds.push({ id: 'm' + Date.now(), name, dose: 'جرعة واحدة', time: disp, meal: 'بعد الأكل', taken: false, color: '#0D9488' });
+      showToast(`تمت إضافة ${name}`);
+      render();
+    }
+
+    function formatTime12(totalMins) {
+      let mins = ((totalMins % 1440) + 1440) % 1440;
+      const hh = Math.floor(mins / 60);
+      const mm = mins % 60;
+      return `${hh === 0 ? 12 : (hh > 12 ? hh - 12 : hh)}:${String(mm).padStart(2, '0')} ${hh >= 12 ? 'م' : 'ص'}`;
+    }
+
+    function computeCycles(wakeStr) {
+      const [hh, mm] = wakeStr.split(':').map(Number);
+      const wakeTotal = hh * 60 + mm;
+      return [6, 5, 4].map(cycles => ({
+        cycles,
+        time: formatTime12(wakeTotal - (cycles * 90 + 15)),
+        dur: `${Math.floor((cycles * 90) / 60)} س ${(cycles * 90) % 60 ? (cycles * 90) % 60 + ' د' : ''}`.trim()
+      }));
+    }
+
+    function ringSVG(pct, size, stroke, color1, color2, centerHtml) {
+      const r = (size - stroke) / 2;
+      const c = 2 * Math.PI * r;
+      const offset = c * (1 - pct);
+      const gid = 'g_' + Math.random().toString(36).slice(2, 7);
+      return `
+        <div class="relative flex items-center justify-center shrink-0" style="width:${size}px;height:${size}px">
+          <svg width="${size}" height="${size}" class="-rotate-90">
+            <defs>
+              <linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="${color1}" />
+                <stop offset="100%" stop-color="${color2}" />
+              </linearGradient>
+            </defs>
+            <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="${stroke}" />
+            <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="url(#${gid})" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${offset}" class="ring-transition" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">${centerHtml}</div>
+        </div>
+      `;
+    }
+
+    function barChartHTML(values, goal, color, fmt) {
+      const maxVal = Math.max(goal, ...values) * 1.15;
+      return `
+        <div class="grid grid-cols-7 gap-2 items-end h-32 pt-4">
+          ${values.map((v, i) => {
+            const hPct = Math.max(6, Math.round((v / maxVal) * 100));
+            const isToday = i === values.length - 1;
+            return `
+              <div class="flex flex-col items-center gap-1 h-full justify-end">
+                <span class="text-xs font-semibold ${isToday ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}">${fmt(v)}</span>
+                <div class="w-full flex-1 bg-[var(--background)] rounded-lg flex items-end overflow-hidden border border-[var(--border)]/60">
+                  <div class="w-full rounded-lg bar-transition" style="height:${hPct}%;background:${color};opacity:${isToday ? 1 : 0.48}"></div>
+                </div>
+                <span class="text-xs font-semibold ${isToday ? 'text-[var(--primary)]' : 'text-[var(--muted-foreground)]'}">${state.dayLabels[i]}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderHome() {
+      const score = wellnessScore();
+      const nextMed = state.meds.find(m => !m.taken);
+      const tip = state.tips[state.tipIndex];
+      const takenCount = state.meds.filter(m => m.taken).length;
+
+      return `
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-extrabold">صباح الخير 👋</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">الخميس، 24 ديسمبر 2026</p>
+          </div>
+          <div class="px-2.5 py-1 rounded-xl bg-amber-500/15 text-amber-600 text-xs font-bold">🔥 5 أيام</div>
+        </div>
+
+        <div class="rounded-2xl p-4 text-white" style="background:linear-gradient(135deg,#0D9488,#0284C7)">
+          <div class="flex items-center gap-3">
+            <div class="flex-1 space-y-2">
+              <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/20">مؤشر صحتك اليومي</span>
+              <p class="text-sm font-bold leading-relaxed">${score >= 80 ? 'يوم ممتاز! استمر بهذا النشاط' : score >= 50 ? 'أداء رائع، بقي القليل لإكمال هدفك' : 'بداية طيبة، لا تنسَ الماء والدواء'}</p>
+            </div>
+            ${ringSVG(score / 100, 88, 9, '#FFFFFF', '#99F6E4', `<span class="text-xl font-black text-white">${score}%</span><span class="text-xs text-white/85">مكتمل</span>`)}
+          </div>
+          <div class="grid grid-cols-3 gap-2 mt-3 text-center text-xs">
+            <div class="rounded-xl bg-white/15 py-1.5 px-1"><div class="text-white/80">الماء</div><div class="font-bold">${Math.round(waterPct()*100)}%</div></div>
+            <div class="rounded-xl bg-white/15 py-1.5 px-1"><div class="text-white/80">الأدوية</div><div class="font-bold">${takenCount}/${state.meds.length}</div></div>
+            <div class="rounded-xl bg-white/15 py-1.5 px-1"><div class="text-white/80">النوم</div><div class="font-bold">${state.sleepHours} س</div></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)]/50 p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-sky-600">
+              <span>💧 الماء</span>
+              <span>${Math.round(waterPct()*100)}%</span>
+            </div>
+            <div class="text-base font-extrabold">${totalWater()} مل</div>
+            <div class="w-full h-1.5 rounded-full bg-sky-500/15 overflow-hidden">
+              <div class="h-full bg-sky-500 rounded-full" style="width:${Math.round(waterPct()*100)}%"></div>
+            </div>
+            <button onclick="addWater(250, 'كوب ماء')" class="w-full py-1.5 rounded-xl bg-sky-500/15 text-sky-600 text-xs font-bold hover:bg-sky-500/25 transition">+250 مل</button>
+          </div>
+
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)]/50 p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs font-bold text-indigo-500">
+              <span>🌙 النوم</span>
+              <span>جيد</span>
+            </div>
+            <div class="text-base font-extrabold">${state.sleepHours} ساعة</div>
+            <div class="w-full h-1.5 rounded-full bg-indigo-500/15 overflow-hidden">
+              <div class="h-full bg-indigo-500 rounded-full" style="width:${Math.round(sleepPct()*100)}%"></div>
+            </div>
+            <button onclick="state.tab='sleep';render();" class="w-full py-1.5 rounded-xl bg-indigo-500/15 text-indigo-500 text-xs font-bold hover:bg-indigo-500/25 transition">حاسبة النوم</button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span>الجرعة القادمة</span>
+            <button onclick="state.tab='meds';render();" class="text-[var(--primary)]">كل الأدوية</button>
+          </div>
+          ${nextMed ? `
+            <div class="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--background)]/50 p-3">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm" style="background:${nextMed.color}">💊</div>
+              <div class="flex-1 min-w-0">
+                <div class="font-bold text-sm truncate">${nextMed.name}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">${nextMed.time} • ${nextMed.meal}</div>
+              </div>
+              <button onclick="toggleMed('${nextMed.id}')" class="px-3 py-1.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold">تم</button>
+            </div>
+          ` : `
+            <div class="rounded-2xl border border-[var(--border)] bg-emerald-500/10 p-3 text-xs font-bold text-emerald-600 text-center">أحسنت! تناولت جميع جرعات اليوم ✓</div>
+          `}
+        </div>
+
+        <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-600">💡 نصيحة اليوم • ${tip.cat}</span>
+            <button onclick="state.tipIndex=(state.tipIndex+1)%state.tips.length;render();" class="text-xs font-bold text-amber-600">أخرى ↻</button>
+          </div>
+          <div class="text-xs font-bold">${tip.title}</div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${tip.body}</p>
+        </div>
+      `;
+    }
+
+    function renderWater() {
+      const rem = Math.max(0, state.waterGoal - totalWater());
+      const bars = [...state.weeklyWater, totalWater()];
+      return `
+        <div>
+          <h2 class="text-lg font-extrabold">تتبع شرب الماء</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">${rem === 0 ? 'أكملت هدفك اليومي! رائع 🎉' : `بقي لك ${rem} مل للوصول إلى الهدف`}</p>
+        </div>
+        <div class="flex flex-col items-center rounded-2xl border border-[var(--border)] bg-[var(--background)]/50 p-4 space-y-4">
+          ${ringSVG(waterPct(), 150, 13, '#0284C7', '#38BDF8', `
+            <span class="text-2xl font-black text-sky-600">${totalWater()}</span>
+            <span class="text-xs text-[var(--muted-foreground)]">من ${state.waterGoal} مل</span>
+          `)}
+          <div class="grid grid-cols-4 gap-2 w-full">
+            ${[[150,'فنجان'],[250,'كوب'],[330,'قارورة ص'],[500,'قارورة ك']].map(([ml, lbl]) => `
+              <button onclick="addWater(${ml}, '${lbl}')" class="rounded-xl bg-sky-500/12 border border-sky-500/20 py-2 px-1 text-center hover:bg-sky-500/20 transition">
+                <div class="text-xs font-extrabold text-sky-600">+${ml}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">${lbl}</div>
+              </button>
+            `).join('')}
+          </div>
+          ${state.waterLogs.length ? `<button onclick="undoWater()" class="text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">↩ تراجع عن آخر إضافة</button>` : ''}
+        </div>
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)]/50 p-3">
+          <div class="flex justify-between text-xs font-bold mb-1">
+            <span>آخر 7 أيام</span>
+            <span class="text-sky-600">الهدف 2.5 ل</span>
+          </div>
+          ${barChartHTML(bars, state.waterGoal, '#0284C7', v => v >= 1000 ? (v/1000).toFixed(1)+'ل' : v)}
+        </div>
+      `;
+    }
+
+    function renderMeds() {
+      const pct = Math.round(medPct() * 100);
+      return `
+        <div>
+          <h2 class="text-lg font-extrabold">إدارة الأدوية</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">نسبة الالتزام اليوم: ${pct}%</p>
+        </div>
+        <div class="space-y-2">
+          ${state.meds.map(m => `
+            <div onclick="toggleMed('${m.id}')" class="cursor-pointer flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--background)]/50 p-3 transition hover:border-[var(--primary)]">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white text-sm" style="background:${m.taken ? '#059669' : m.color}">${m.taken ? '✓' : '💊'}</div>
+              <div class="flex-1 min-w-0">
+                <div class="text-sm font-bold ${m.taken ? 'line-through text-[var(--muted-foreground)]' : ''}">${m.name}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">${m.dose} • ${m.time} • ${m.meal}</div>
+              </div>
+              <input type="checkbox" ${m.taken ? 'checked' : ''} class="w-4 h-4 accent-emerald-600 pointer-events-none" />
+            </div>
+          `).join('')}
+        </div>
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)]/50 p-3 space-y-2">
+          <div class="text-xs font-bold">إضافة دواء سريع</div>
+          <div class="flex gap-2">
+            <input id="new-med-name" type="text" placeholder="اسم الدواء..." class="flex-1 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs" />
+            <input id="new-med-time" type="time" value="14:00" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-2 py-2 text-xs" />
+          </div>
+          <button onclick="addMed()" class="w-full py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold">حفظ الدواء</button>
+        </div>
+      `;
+    }
+
+    function renderSleep() {
+      const cycles = computeCycles(state.wakeTime);
+      const bars = [...state.weeklySleep, state.sleepHours];
+      return `
+        <div>
+          <h2 class="text-lg font-extrabold">تتبع النوم والراحة</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">متوسط الأسبوع: ${(bars.reduce((a,b)=>a+b,0)/bars.length).toFixed(1)} ساعة</p>
+        </div>
+        <div class="rounded-2xl p-4 text-white space-y-2" style="background:linear-gradient(135deg,#4338CA,#6366F1)">
+          <div class="flex justify-between text-xs">
+            <span class="bg-white/20 px-2.5 py-0.5 rounded-full font-bold">آخر ليلة</span>
+            <span class="font-bold">⭐ 4/5 جيد</span>
+          </div>
+          <div class="text-2xl font-black">${state.sleepHours} ساعات</div>
+          <input type="range" min="4" max="10" step="0.5" value="${state.sleepHours}" oninput="state.sleepHours=Number(this.value);render();" class="w-full accent-indigo-200" />
+        </div>
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)]/50 p-3 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-indigo-500">✨ حاسبة دورات النوم (90 د)</span>
+            <input type="time" value="${state.wakeTime}" onchange="state.wakeTime=this.value;render();" class="rounded-xl border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs font-bold" />
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            ${cycles.map(c => `
+              <div class="rounded-xl p-2 border ${c.cycles === 5 ? 'border-indigo-500 bg-indigo-500/12' : 'border-[var(--border)] bg-[var(--card)]'}">
+                <div class="text-xs font-black ${c.cycles === 5 ? 'text-indigo-500' : ''}">${c.time}</div>
+                <div class="text-xs font-semibold">${c.cycles} دورات</div>
+                <div class="text-xs text-[var(--muted-foreground)]">${c.dur}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)]/50 p-3">
+          <div class="text-xs font-bold mb-1">ساعات النوم آخر 7 أيام</div>
+          ${barChartHTML(bars, state.sleepGoal, '#6366F1', v => v.toFixed(1))}
+        </div>
+      `;
+    }
+
+    function render() {
+      const el = document.getElementById('screen-container');
+      if (state.tab === 'home') el.innerHTML = renderHome();
+      else if (state.tab === 'water') el.innerHTML = renderWater();
+      else if (state.tab === 'meds') el.innerHTML = renderMeds();
+      else if (state.tab === 'sleep') el.innerHTML = renderSleep();
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.tab;
+        btn.classList.toggle('text-[var(--primary)]', active);
+        btn.classList.toggle('bg-[var(--primary)]/12', active);
+        btn.classList.toggle('text-[var(--muted-foreground)]', !active);
+      });
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.tab = btn.dataset.tab;
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
